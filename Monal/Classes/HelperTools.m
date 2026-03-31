@@ -1739,7 +1739,7 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
         //now reduce quality until image data is smaller than provided size
         unsigned int i = 0;
         double qualityList[] = {0.96, 0.80, 0.64, 0.48, 0.32, 0.24, 0.16, 0.10, 0.09, 0.08, 0.07, 0.06, 0.05, 0.04, 0.03, 0.02, 0.01};
-        for(i = 0; (data == nil || (data.length * 1.5) > length) && i < sizeof(qualityList) / sizeof(qualityList[0]); i++)
+        for(i = 0; (data == nil || ((double)data.length * 1.5) > (double)length) && i < sizeof(qualityList) / sizeof(qualityList[0]); i++)
         {
             DDLogDebug(@"Resizing new avatar to quality %f", qualityList[i]);
             data = UIImageJPEGRepresentation(resizedImage, qualityList[i]);
@@ -1792,18 +1792,43 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
 {
     NSArray* suffixes = @[@"B", @"KiB", @"MiB", @"GiB", @"TiB", @"PiB", @"EiB"];
     NSString* prefix = @"";
-    double size = bytes;
-    if(size < 0)
+    uint64_t size;
+    if(bytes < 0)
     {
         prefix = @"-";
-        size *= -1;
-    }
-    for(NSString* suffix in suffixes)
-        if(size < 1024)
-            return [NSString stringWithFormat:@"%@%.1F %@", prefix, size, suffix];
+        if(bytes == INT64_MIN)
+            size = (uint64_t)INT64_MAX + 1;
         else
-            size /= 1024.0;
-    return [NSString stringWithFormat:@"%lld B", bytes];
+            size = (uint64_t)(-bytes);
+    }
+    else
+        size = (uint64_t)bytes;
+    
+    uint64_t remainder = 0;
+    NSUInteger suffixIndex = 0;
+    while(size >= 1024 && suffixIndex + 1 < [suffixes count])
+    {
+        remainder = size % 1024;
+        size /= 1024;
+        suffixIndex++;
+    }
+    
+    uint64_t decimal = (remainder * 10 + 512) / 1024;
+    if(decimal == 10)
+    {
+        size++;
+        decimal = 0;
+        if(size >= 1024 && suffixIndex + 1 < [suffixes count])
+        {
+            size = 1;
+            suffixIndex++;
+        }
+    }
+    
+    if(suffixIndex == 0)
+        return [NSString stringWithFormat:@"%@%llu %@", prefix, size, suffixes[suffixIndex]];
+    
+    return [NSString stringWithFormat:@"%@%llu.%1llu %@", prefix, size, decimal, suffixes[suffixIndex]];
 }
 
 +(NSString*) stringFromToken:(NSData*) tokenIn

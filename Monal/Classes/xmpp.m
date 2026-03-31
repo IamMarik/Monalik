@@ -1405,7 +1405,7 @@ static NSRegularExpression* fastTokenRemovalRegex;
                 //use a much smaller limit while in appex because memory there is limited to ~32MiB
                 unsigned long operationCount = [self->_parseQueue operationCount];
                 double usedMemory = [HelperTools report_memory];
-                if(!(operationCount > 50 || (appex && usedMemory > 16 && operationCount > MAX(2, 24 - usedMemory))))
+                if(!(operationCount > 50 || (appex && usedMemory > 16 && operationCount > (unsigned long)MAX(2.0, (24.0 - usedMemory)))))
                     break;
                 
                 double waittime = (double)[self->_parseQueue operationCount] / 100.0;
@@ -1592,7 +1592,7 @@ static NSRegularExpression* fastTokenRemovalRegex;
             {
                 NSUInteger delayBy = min((NSUInteger)timeout, [self->_parseQueue operationCount]);
                 DDLogWarn(@"parseQueue overflow, delaying ping by 4 seconds.");
-                delayTimer = createTimer(delayBy, (^{
+                delayTimer = createTimer((NSTimeInterval)delayBy, (^{
                     [self removeTimerToCancelOnDisconnect:delayTimer];
                     delayTimer = nil;
                     DDLogDebug(@"ping delay expired, retrying ping.");
